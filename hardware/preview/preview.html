@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SHOOT 01 · USB OBS 컨트롤러 미리보기 (시뮬레이션)</title>
+<style>
+  :root{ --cream:#F2EEE6; --ink:#20242b; --accent:#E8612C; --panel:rgba(255,255,255,.86); }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; overflow:hidden; background:var(--cream); color:var(--ink);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  #app{ position:fixed; inset:0; }
+  .hud{ position:fixed; z-index:5; }
+  #top{ top:14px; left:14px; max-width:min(560px,calc(100vw - 28px)); }
+  .card{ background:var(--panel); backdrop-filter:blur(8px); border:1px solid rgba(0,0,0,.08);
+    border-radius:14px; padding:12px 14px; box-shadow:0 8px 30px rgba(0,0,0,.08); }
+  h1{ font-size:16px; margin:0 0 4px; letter-spacing:.2px; }
+  .sim{ font-size:12px; color:#7a3b12; }
+  .chips{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:12px; }
+  .chip{ padding:4px 9px; border-radius:999px; background:#eee7db; border:1px solid rgba(0,0,0,.06); }
+  .chip b{ color:var(--accent); }
+  #bottom{ left:50%; transform:translateX(-50%); bottom:14px; width:min(900px,calc(100vw - 28px)); }
+  .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button{ font:inherit; font-size:13px; border:1px solid rgba(0,0,0,.14); background:#fff; color:var(--ink);
+    padding:8px 12px; border-radius:10px; cursor:pointer; }
+  button:hover{ border-color:var(--accent); color:var(--accent); }
+  button.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover{ filter:brightness(1.05); color:#fff; }
+  input[type=range]{ flex:1 1 220px; accent-color:var(--accent); }
+  .t{ font-variant-numeric:tabular-nums; font-size:12px; min-width:86px; text-align:right; }
+  .hint{ font-size:11px; opacity:.7; margin-top:8px; }
+  @media (max-width:560px){ .t{ min-width:64px; } button{ padding:7px 9px; } }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="top" class="hud">
+  <div class="card">
+    <h1>SHOOT 01 · USB OBS 촬영 컨트롤러</h1>
+    <div class="sim">시뮬레이션 미리보기 — 실제 USB/OBS를 제어하지 않습니다. 버튼·화면·LED는 동작 연출입니다.</div>
+    <div class="chips">
+      <span class="chip">OBS: <b id="c-obs">연결됨</b></span>
+      <span class="chip">상태: <b id="c-rec">STBY</b></span>
+      <span class="chip">장면: <b id="c-scene">Scene 1</b></span>
+      <span class="chip">시간: <b id="c-time">00:00:00</b></span>
+    </div>
+  </div>
+</div>
+
+<div id="bottom" class="hud">
+  <div class="card">
+    <div class="row">
+      <button id="b-rec" class="primary">● REC</button>
+      <button id="b-scene">장면 전환</button>
+      <button id="b-link">연결 끊기</button>
+      <button id="b-lid">케이스 열기</button>
+      <button id="b-explode">분해</button>
+      <button id="b-assemble">조립</button>
+      <button id="b-auto">자동 회전</button>
+      <button id="b-reset">시점 초기화</button>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button id="b-play">재생</button>
+      <input id="timeline" type="range" min="0" max="12" step="0.01" value="0" />
+      <span class="t" id="t-label">0.0 / 12.0s</span>
+    </div>
+    <div class="hint">드래그 회전 · 휠 확대/축소 · 키보드 방향키 회전, +/- 확대. 타임라인은 어느 프레임이든 탐색 가능합니다(0–12초 조립→분해→재조립).</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---- design constants (mm-ish stylised units; see case.scad / WIRING.md) ----
+const W = 72, D = 52, WALL = 3, WALL_H = 12, LID_T = 4, BASE_H = 3;
+const OLED_X = 0, OLED_Y = 14, BTN1_X = -14, BTN2_X = 14, BTN_Y = -14, LED_X = 0, LED_Y = -22;
+const PICO_X = 0, PICO_Y = -6, PICO_Z = BASE_H + 6;
+const ACCENT = 0xE8612C, CREAM = 0xF2EEE6;
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(CREAM);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 1000);
+const HOME_POS = new THREE.Vector3(95, 78, 95);
+camera.position.copy(HOME_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 10, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 40;
+controls.maxDistance = 260;
+controls.autoRotate = false;
+controls.autoRotateSpeed = 1.2;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9ac97, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(60, 90, 50);
+key.castShadow = true;
+key.shadow.mapSize.set(1024,1024);
+key.shadow.camera.left=-90; key.shadow.camera.right=90; key.shadow.camera.top=90; key.shadow.camera.bottom=-90;
+scene.add(key);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(600,600),
+  new THREE.MeshStandardMaterial({ color:CREAM, roughness:1 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const matCase = new THREE.MeshStandardMaterial({ color:0xe7e0d2, roughness:0.7 });
+const matWall = new THREE.MeshStandardMaterial({ color:0xd9d1c1, roughness:0.8 });
+const matPico = new THREE.MeshStandardMaterial({ color:0x0a7d34, roughness:0.5 });
+const matDark = new THREE.MeshStandardMaterial({ color:0x22242a, roughness:0.6 });
+const matMetal= new THREE.MeshStandardMaterial({ color:0xc8c8cc, roughness:0.35, metalness:0.6 });
+const matBtn  = new THREE.MeshStandardMaterial({ color:0x33363c, roughness:0.5 });
+const matOled = new THREE.MeshStandardMaterial({ color:0x10131a, roughness:0.4 });
+
+function box(w,h,d,mat,x=0,y=0,z=0){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+// ---- base tray (static) ----
+const gBase = new THREE.Group();
+gBase.add(box(W, BASE_H, D, matCase, 0, BASE_H/2, 0));                 // floor
+gBase.add(box(W, WALL_H, WALL, matWall, 0, BASE_H+WALL_H/2, -D/2+WALL/2)); // back
+gBase.add(box(W, WALL_H, WALL, matWall, 0, BASE_H+WALL_H/2,  D/2-WALL/2));  // front
+gBase.add(box(WALL, WALL_H, D, matWall, -W/2+WALL/2, BASE_H+WALL_H/2, 0)); // left
+gBase.add(box(WALL, WALL_H, D, matWall,  W/2-WALL/2, BASE_H+WALL_H/2, 0)); // right
+// USB cutout hint (dark slot in front wall)
+gBase.add(box(12, 6, 1.2, matDark, -PICO_X-20, BASE_H+3, D/2-WALL+0.2));
+// standoffs
+for (const sx of [-1,1]) for (const sy of [-1,1]) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(3,3,6,24), matWall);
+  post.position.set(PICO_X + sx*23, BASE_H+3, PICO_Y + sy*5.7);
+  post.castShadow = true; post.receiveShadow = true;
+  gBase.add(post);
+}
+scene.add(gBase);
+
+// ---- Pico board (lifts during explode) ----
+const gPico = new THREE.Group();
+gPico.position.set(PICO_X, PICO_Z, PICO_Y);
+gPico.add(box(51,1.6,21, matPico));
+gPico.add(box(6,3.2,10, matMetal, -51/2-3, 0, -5));   // USB connector
+gPico.add(box(43,2,2.4, matDark, 0, 1.4, -21/2+1.2)); // header
+gPico.add(box(43,2,2.4, matDark, 0, 1.4,  21/2-1.2));
+gPico.add(box(8,1.2,8, matDark, -4, 1.2, -4));        // RP2040
+scene.add(gPico);
+
+// ---- lid assembly, hinged at back-top edge ----
+const gLidPivot = new THREE.Group();
+gLidPivot.position.set(0, BASE_H + WALL_H, -D/2);
+scene.add(gLidPivot);
+
+const lidPlate = box(W, LID_T, D, matCase, 0, 0, D/2);
+gLidPivot.add(lidPlate);
+
+// OLED module + live canvas screen (local z = worldZ + D/2)
+const oledCanvas = document.createElement('canvas');
+oledCanvas.width = 128; oledCanvas.height = 64;
+const octx = oledCanvas.getContext('2d');
+const oledTex = new THREE.CanvasTexture(oledCanvas);
+oledTex.minFilter = THREE.NearestFilter; oledTex.magFilter = THREE.NearestFilter;
+
+const gOled = new THREE.Group();
+gOled.position.set(OLED_X, LID_T/2 + 0.2, OLED_Y + D/2);
+gOled.add(box(30, 2, 18, new THREE.MeshStandardMaterial({color:0x1b3a8a, roughness:0.5}), 0,0,0));
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(26,13),
+  new THREE.MeshBasicMaterial({ map:oledTex }));
+screen.rotation.x = -Math.PI/2;
+screen.position.y = 1.15;
+gOled.add(screen);
+gLidPivot.add(gOled);
+
+// buttons + LED on the lid
+const ledMat = new THREE.MeshStandardMaterial({ color:0x551111, emissive:0xff2222, emissiveIntensity:0.05, roughness:0.4 });
+for (const [i,x] of [BTN1_X, BTN2_X].entries()) {
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.6,4,24), matBtn);
+  b.position.set(x, LID_T/2+2, BTN_Y + D/2);
+  b.castShadow = true;
+  gLidPivot.add(b);
+}
+const led = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,3,24), ledMat);
+led.position.set(LED_X, LID_T/2+1.5, LED_Y + D/2);
+gLidPivot.add(led);
+
+// ---- mock state ----
+const state = {
+  rec:false, obs:true, scene:0, t:0, playing:false,
+  lidOpen:false, auto:false, mockSeconds:0, lastMockTick:performance.now()
+};
+const SCENES = ['Scene 1','Scene 2','Scene 3'];
+
+// ---- OLED drawing ----
+function drawOled(linkUp, nowMs){
+  const c = octx;
+  c.fillStyle = '#000'; c.fillRect(0,0,128,64);
+  c.fillStyle = '#9fe8ff'; c.font = '8px monospace';
+  c.fillText('SHOOT 01', 2, 9);
+  const status = !linkUp ? 'NO LINK' : (!state.obs ? 'OBS OFF' : 'OBS OK');
+  c.fillText(status, 78, 9);
+  c.fillStyle = state.rec ? '#ff5a4d' : '#d8f5d0';
+  c.font = '10px monospace';
+  if (!linkUp) c.fillText('link lost', 2, 26);
+  else if (!state.obs) c.fillText('connect OBS...', 2, 26);
+  else c.fillText(state.rec ? 'REC' : 'STBY', 2, 26);
+  const s = state.mockSeconds;
+  const hh = String(Math.floor(s/3600)).padStart(2,'0');
+  const mm = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const ss = String(s%60).padStart(2,'0');
+  c.fillStyle = '#ffffff'; c.font = '10px monospace';
+  c.fillText(`${hh}:${mm}:${ss}`, 34, 26);
+  c.font = '8px monospace'; c.fillStyle = '#cfe';
+  c.fillText('SCN:' + SCENES[state.scene].slice(0,14), 2, 42);
+  c.fillStyle = '#8899aa';
+  c.fillText('[REC] [SCENE]', 2, 58);
+  oledTex.needsUpdate = true;
+}
+
+// ---- timeline / explode ----
+function smoothstep(a,b,x){ const t = Math.min(1, Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); }
+function explodeAt(t){
+  // 0-2 assembled, 2-6 explode up, 6-8 hold, 8-12 reassemble
+  if (t < 2) return 0;
+  if (t < 6) return smoothstep(2,6,t);
+  if (t < 8) return 1;
+  return 1 - smoothstep(8,12,t);
+}
+let targetT = 0;
+function setTimeline(t, fromUser){
+  state.t = Math.min(12, Math.max(0, t));
+  if (fromUser){ targetT = state.t; state.playing = false; syncPlayBtn(); }
+  document.getElementById('timeline').value = state.t.toFixed(2);
+  document.getElementById('t-label').textContent = state.t.toFixed(1) + ' / 12.0s';
+}
+
+// ---- HUD ----
+const $ = id => document.getElementById(id);
+function syncHud(){
+  $('c-obs').textContent = state.obs ? '연결됨' : '끊김';
+  $('c-rec').textContent = state.rec ? 'REC' : 'STBY';
+  $('c-rec').style.color = state.rec ? '#d32' : '';
+  $('c-scene').textContent = SCENES[state.scene];
+  const s = state.mockSeconds;
+  $('c-time').textContent = [Math.floor(s/3600), Math.floor((s%3600)/60), s%60]
+    .map(n=>String(n).padStart(2,'0')).join(':');
+  $('b-link').textContent = state.obs ? '연결 끊기' : '연결 복구';
+  $('b-lid').textContent = state.lidOpen ? '케이스 닫기' : '케이스 열기';
+  $('b-auto').textContent = state.auto ? '자동 회전: 켜짐' : '자동 회전';
+}
+function syncPlayBtn(){ $('b-play').textContent = state.playing ? '일시정지' : '재생'; }
+
+$('b-rec').onclick = () => { if (state.obs) state.rec = !state.rec; syncHud(); };
+$('b-scene').onclick = () => { if (state.obs){ state.scene = (state.scene+1)%SCENES.length; } syncHud(); };
+$('b-link').onclick = () => {
+  state.obs = !state.obs;
+  if (!state.obs) state.rec = false; // actual state unknown/down; do not fake recording
+  syncHud();
+};
+$('b-lid').onclick = () => { state.lidOpen = !state.lidOpen; syncHud(); };
+$('b-explode').onclick = () => { state.playing=false; syncPlayBtn(); targetT = 7; };
+$('b-assemble').onclick = () => { state.playing=false; syncPlayBtn(); targetT = 0; };
+$('b-auto').onclick = () => { state.auto = !state.auto; controls.autoRotate = state.auto; syncHud(); };
+$('b-reset').onclick = () => {
+  camera.position.copy(HOME_POS); controls.target.set(0,10,0); controls.update();
+};
+$('b-play').onclick = () => {
+  state.playing = !state.playing;
+  if (state.playing && state.t >= 12) setTimeline(0,false);
+  targetT = state.t;
+  syncPlayBtn();
+};
+$('timeline').addEventListener('input', e => setTimeline(parseFloat(e.target.value), true));
+
+// keyboard
+window.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft'){ camera.position.applyAxisAngle(new THREE.Vector3(0,1,0), 0.08); }
+  if (k === 'ArrowRight'){ camera.position.applyAxisAngle(new THREE.Vector3(0,1,0), -0.08); }
+  if (k === '+' || k === '='){ camera.position.multiplyScalar(0.92); }
+  if (k === '-' || k === '_'){ camera.position.multiplyScalar(1.08); }
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduced){ state.auto = false; controls.autoRotate = false; }
+
+// ---- main loop ----
+let last = performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+
+  // timeline playback / tween to target
+  if (state.playing){
+    state.t += dt;
+    if (state.t >= 12){ state.t = 12; state.playing = false; syncPlayBtn(); }
+    targetT = state.t;
+  } else if (Math.abs(targetT - state.t) > 0.001){
+    state.t += (targetT - state.t) * Math.min(1, dt*6);
+  }
+  setTimeline(state.t, false);
+
+  // mock recording clock (only when OBS link up and actually recording)
+  if (state.obs && state.rec){
+    if (now - state.lastMockTick >= 1000){ state.mockSeconds++; state.lastMockTick = now; }
+  } else {
+    state.lastMockTick = now;
+    // Bridge reports elapsed=0 whenever OBS is not recording; mirror that.
+    if (!state.rec) state.mockSeconds = 0;
+  }
+
+  const ex = explodeAt(state.t);
+  // base stays; pico lifts out of tray
+  gPico.position.y = PICO_Z + ex*10;
+  // lid assembly: explode lift + optional hinge open
+  gLidPivot.position.y = (BASE_H + WALL_H) + ex*34 + (state.lidOpen ? 10 : 0);
+  const openAngle = state.lidOpen ? -1.15 : 0;
+  gLidPivot.rotation.x = openAngle + ex*0.12;
+
+  // LED: link+obs up -> solid by recording; down -> blink (state unknown)
+  const linkUp = state.obs; // in the preview, host link==obs reachability
+  if (linkUp){
+    ledMat.emissiveIntensity = state.rec ? 2.2 : 0.05;
+    ledMat.color.setHex(state.rec ? 0xff2222 : 0x551111);
+  } else {
+    const blink = (Math.floor(now/250) % 2) === 0;
+    ledMat.emissiveIntensity = blink ? 1.6 : 0.05;
+    ledMat.color.setHex(blink ? 0xff8800 : 0x332200);
+  }
+
+  drawOled(linkUp, now);
+  syncHud();
+  controls.update();
+  renderer.render(scene, camera);
+}
+syncHud(); syncPlayBtn();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

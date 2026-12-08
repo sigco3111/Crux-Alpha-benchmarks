@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crux Alpha Benchmarks · 다섯 과제 실행 기록</title>
+<meta name="description" content="Crux-alpha가 코드팩토리 메타프롬프트 다섯 과제를 구현한 결과·검증·미검증 항목 기록. 공식 성능 순위가 아닌 별개 실행 기록입니다." />
+<style>
+  :root{
+    --cream:#F2EEE6; --cream-2:#e9e2d4; --ink:#20242b; --ink-soft:#4a463d;
+    --accent:#E8612C; --accent-deep:#c84a1c; --blue:#2b6cb0; --green:#2f8f4e;
+    --line:rgba(32,36,43,.12); --card:rgba(255,255,255,.72); --shadow:0 18px 50px rgba(60,45,25,.10);
+    --serif:Georgia,"Noto Serif KR","Apple SD Gothic Neo","Nanum Myeongjo",serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{ margin:0; background:var(--cream); color:var(--ink); font-family:var(--sans); line-height:1.6;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  a{ color:inherit; text-decoration:none; }
+  .wrap{ max-width:1120px; margin:0 auto; padding:0 24px; }
+  .mono{ font-family:var(--mono); }
+
+  /* ---------- nav ---------- */
+  header.nav{ position:sticky; top:0; z-index:50; backdrop-filter:blur(10px);
+    background:rgba(242,238,230,.82); border-bottom:1px solid var(--line); }
+  .nav-inner{ display:flex; align-items:center; justify-content:space-between; height:60px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-family:var(--mono); font-weight:700; letter-spacing:.14em; font-size:13px; }
+  .brand .mk{ width:22px; height:22px; border-radius:6px; background:var(--accent); display:grid; place-items:center; color:#fff; font-size:13px; }
+  nav.links{ display:flex; gap:22px; font-size:13.5px; color:var(--ink-soft); }
+  nav.links a:hover{ color:var(--accent); }
+  @media(max-width:720px){ nav.links a:not(.gh){ display:none; } }
+
+  /* ---------- hero ---------- */
+  .hero{ position:relative; padding:96px 0 72px; overflow:hidden; }
+  #heroCanvas{ position:absolute; inset:0; width:100%; height:100%; z-index:0; opacity:.9; }
+  .hero .wrap{ position:relative; z-index:1; }
+  .kicker{ font-family:var(--mono); font-size:12px; letter-spacing:.28em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:18px; }
+  h1{ font-family:var(--serif); font-size:clamp(38px,7vw,76px); line-height:1.02; margin:0 0 20px; letter-spacing:-.5px; }
+  h1 .em{ color:var(--accent); font-style:italic; }
+  .lead{ font-size:clamp(16px,2.2vw,20px); color:var(--ink-soft); max-width:640px; margin:0 0 28px; }
+  .cta{ display:flex; gap:14px; flex-wrap:wrap; margin-bottom:34px; }
+  .btn{ display:inline-flex; align-items:center; gap:8px; font-weight:600; font-size:15px; padding:13px 22px;
+    border-radius:999px; border:1.5px solid var(--ink); transition:transform .15s ease, box-shadow .15s ease, background .15s; cursor:pointer; }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 12px 30px rgba(232,97,44,.32); }
+  .btn.primary:hover{ transform:translateY(-2px); box-shadow:0 16px 38px rgba(232,97,44,.4); }
+  .btn.ghost{ background:transparent; }
+  .btn.ghost:hover{ background:var(--ink); color:var(--cream); transform:translateY(-2px); }
+  .meta-chips{ display:flex; gap:10px; flex-wrap:wrap; font-family:var(--mono); font-size:12px; }
+  .chip{ background:var(--card); border:1px solid var(--line); border-radius:999px; padding:7px 13px; color:var(--ink-soft); }
+  .chip b{ color:var(--ink); }
+  .chip.ok b{ color:var(--green); }
+
+  .honest{ margin-top:40px; display:flex; gap:14px; align-items:flex-start; background:rgba(255,255,255,.6);
+    border:1px dashed var(--accent); border-left:4px solid var(--accent); border-radius:14px; padding:16px 18px; font-size:13.5px; color:var(--ink-soft); max-width:760px; }
+  .honest .tag{ font-family:var(--mono); font-size:11px; letter-spacing:.15em; color:var(--accent-deep); white-space:nowrap; padding-top:2px; }
+
+  /* ---------- sections ---------- */
+  section.block{ padding:64px 0; }
+  .sec-head{ display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-bottom:34px; flex-wrap:wrap; }
+  h2.sec{ font-family:var(--serif); font-size:clamp(26px,4vw,40px); margin:0; letter-spacing:-.3px; }
+  .sec-sub{ font-family:var(--mono); font-size:12px; color:var(--ink-soft); letter-spacing:.05em; }
+
+  /* ---------- cards ---------- */
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:22px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:20px; overflow:hidden;
+    display:flex; flex-direction:column; box-shadow:var(--shadow); transition:transform .18s ease, box-shadow .18s ease; }
+  .card:hover{ transform:translateY(-5px); box-shadow:0 26px 60px rgba(60,45,25,.16); }
+  .thumb{ height:150px; position:relative; display:grid; place-items:center; border-bottom:1px solid var(--line);
+    background:linear-gradient(135deg, var(--cream-2), #f6f1e6); }
+  .thumb svg{ width:120px; height:90px; }
+  .thumb .num{ position:absolute; top:12px; left:16px; font-family:var(--mono); font-size:12px; letter-spacing:.2em; color:var(--accent-deep); }
+  .thumb .status{ position:absolute; top:12px; right:14px; font-family:var(--mono); font-size:10.5px; letter-spacing:.08em;
+    background:rgba(47,143,78,.12); color:var(--green); border:1px solid rgba(47,143,78,.3); padding:4px 9px; border-radius:999px; }
+  .thumb .status.warn{ background:rgba(232,97,44,.1); color:var(--accent-deep); border-color:rgba(232,97,44,.32); }
+  .body{ padding:20px 22px 22px; display:flex; flex-direction:column; gap:12px; flex:1; }
+  .body h3{ font-family:var(--serif); font-size:21px; margin:0; line-height:1.25; }
+  .body p{ margin:0; font-size:13.5px; color:var(--ink-soft); }
+  .tags{ display:flex; gap:7px; flex-wrap:wrap; font-family:var(--mono); font-size:10.5px; }
+  .tags span{ background:var(--cream-2); border:1px solid var(--line); border-radius:6px; padding:3px 8px; color:var(--ink-soft); }
+  .card-actions{ margin-top:auto; display:flex; gap:10px; flex-wrap:wrap; padding-top:6px; }
+  .card-actions a{ font-size:13px; font-weight:600; padding:9px 15px; border-radius:10px; border:1.5px solid var(--ink); transition:.15s; }
+  .card-actions a.open{ background:var(--ink); color:var(--cream); }
+  .card-actions a.open:hover{ background:var(--accent); border-color:var(--accent); }
+  .card-actions a.src:hover{ border-color:var(--accent); color:var(--accent-deep); }
+
+  /* ---------- verification ---------- */
+  .verify{ background:var(--ink); color:#e9e4d8; border-radius:24px; padding:40px; }
+  .verify h2{ color:#fff; }
+  .verify .sec-sub{ color:#b7ac97; }
+  .vgrid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-top:26px; }
+  .vitem{ background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:16px 18px; }
+  .vitem .h{ font-family:var(--mono); font-size:12px; color:#ffb38a; letter-spacing:.08em; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .vitem .h::before{ content:"✓"; color:#7fe0a0; font-weight:700; }
+  .vitem code{ font-family:var(--mono); font-size:12px; color:#ffe9d6; word-break:break-all; }
+  .vitem p{ margin:6px 0 0; font-size:12.5px; color:#c3b8a4; }
+  .notverify{ margin-top:22px; background:rgba(232,97,44,.1); border:1px solid rgba(232,97,44,.35); border-radius:14px; padding:18px 20px; }
+  .notverify .h{ font-family:var(--mono); font-size:12px; letter-spacing:.1em; color:#ffb38a; margin-bottom:10px; }
+  .notverify ul{ margin:0; padding-left:18px; font-size:13px; color:#e6d9c6; }
+  .notverify li{ margin:5px 0; }
+
+  /* ---------- meta table ---------- */
+  .meta-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+  .mcell{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .mcell .k{ font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px; }
+  .mcell .v{ font-size:14px; font-weight:600; word-break:break-word; }
+  .mcell .v code{ font-family:var(--mono); font-size:12.5px; }
+
+  footer{ border-top:1px solid var(--line); padding:40px 0 56px; color:var(--ink-soft); font-size:13px; }
+  .foot-inner{ display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+  footer a{ color:var(--accent-deep); font-weight:600; }
+  footer a:hover{ text-decoration:underline; }
+  .disclaimer{ max-width:560px; font-size:12px; opacity:.85; }
+
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior:auto; }
+    .card, .btn{ transition:none; }
+    #heroCanvas{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="index.html"><span class="mk">C</span> CRUX&nbsp;ALPHA&nbsp;BENCH</a>
+    <nav class="links">
+      <a href="#tasks">결과물</a>
+      <a href="#verify">검증</a>
+      <a href="#meta">기록</a>
+      <a class="gh" href="https://github.com/sigco3111/Crux-Alpha-benchmarks" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="kicker">Instinct-style benchmark · independent run</div>
+    <h1>다섯 과제,<br><span class="em">코드와 검증</span>로 남긴 기록</h1>
+    <p class="lead">유튜버 코드팩토리의 메타프롬프트 다섯 과제를 OpenCode의 Crux-alpha가 구현했습니다. 결과 파일·실행 방법·실제 검증 출력과 미검증 항목을 과장 없이 함께 공개합니다. 공식 성능 순위나 통제 실험 점수가 아닌 별개 실행 기록입니다.</p>
+    <div class="cta">
+      <a class="btn primary" href="#tasks">과제 결과 보기 ↓</a>
+      <a class="btn ghost" href="https://github.com/sigco3111/Crux-Alpha-benchmarks" target="_blank" rel="noopener">저장소 · GitHub</a>
+    </div>
+    <div class="meta-chips">
+      <span class="chip ok"><b>5/5</b> 산출물 완성</span>
+      <span class="chip">모델 <b>stealth/crux-alpha:free</b></span>
+      <span class="chip">실행일 <b>2026-12-09</b></span>
+      <span class="chip">원문 해시 <b>5f6906ef…c7794</b></span>
+    </div>
+    <div class="honest">
+      <span class="tag">SOLID NOTE</span>
+      <div>보조 워커 5개 중 4개가 파일 없이 빈 종료되어, 해당 과제는 리드가 처음부터 직접 재구현했습니다. 웹 페이지의 실제 브라우저 렌더·60fps·게임 미션 완주, 하드웨어 실물 제작·플래시·실제 OBS 연동은 검증하지 못했으며 이를 완료로 꾸미지 않았습니다. 아래 <a href="#verify" style="color:var(--accent-deep);font-weight:700;">검증과 한계</a>에 증거와 함께 적혀 있습니다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TASKS ================= -->
+<section class="block" id="tasks">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec">다섯 가지 결과물</h2>
+      <span class="sec-sub">모든 링크는 저장소 내부 상대 경로 · 정적 호스팅에서 동작</span>
+    </div>
+    <div class="grid">
+
+      <!-- 01 palace -->
+      <article class="card">
+        <div class="thumb">
+          <span class="num">01</span><span class="status warn">디지털 검증</span>
+          <svg viewBox="0 0 120 90" fill="none" stroke="#20242b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 40 L60 22 L102 40" stroke="#E8612C"/>
+            <path d="M24 40 H96 M30 40 V58 M90 40 V58 M44 40 V58 M76 40 V58"/>
+            <path d="M20 58 H100 M26 64 H94 M34 70 H86" opacity=".55"/>
+            <path d="M60 22 V14 M52 16 H68" stroke="#2b6cb0"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h3>경복궁 근정전 브릭 모션</h3>
+          <p>three.js 단일 HTML. 브릭 모델로 지은 근정전을 32초 타임라인으로 해부·재조립. 월대·중층 팔작지붕·단청·5칸·품계석·인왕산 실루엣, 파트별 브릭 수를 코드가 실제 집계하고 슬라이더로 임의 프레임을 탐색합니다.</p>
+          <div class="tags"><span>three.js</span><span>절차 모델링</span><span>32s 타임라인</span><span>단일 파일</span></div>
+          <div class="card-actions">
+            <a class="open" href="palace.html">열기 →</a>
+            <a class="src" href="https://github.com/sigco3111/Crux-Alpha-benchmarks/blob/main/palace.html" target="_blank" rel="noopener">소스</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 02 hangang -->
+      <article class="card">
+        <div class="thumb">
+          <span class="num">02</span><span class="status warn">디지털 검증</span>
+          <svg viewBox="0 0 120 90" fill="none" stroke="#20242b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="14" y="14" width="92" height="62" rx="4" opacity=".35"/>
+            <path d="M14 40 H106" stroke="#2b6cb0" stroke-width="4"/>
+            <path d="M40 14 V76 M80 14 V76" opacity=".5"/>
+            <rect x="52" y="46" width="14" height="9" rx="2" fill="#E8612C" stroke="#E8612C"/>
+            <circle cx="30" cy="28" r="3" fill="#20242b"/><circle cx="92" cy="60" r="3" fill="#20242b"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h3>한강시 3인칭 게임</h3>
+          <p>서울을 닮은 가상 도시. 걷기·달리기·점프, 차량 승하차와 아케이드 주행·드리프트, 신호 대기 AI·보행자, 미션 3종(배달·추격·옥상 레이스), 수배 1~3, 미니맵·속도계·낮/노을/밤 순환. 폭력 묘사 없음.</p>
+          <div class="tags"><span>three.js</span><span>절차 도시</span><span>차량/AI</span><span>미션 3종</span></div>
+          <div class="card-actions">
+            <a class="open" href="hangang-city.html">게임 열기 →</a>
+            <a class="src" href="https://github.com/sigco3111/Crux-Alpha-benchmarks/blob/main/hangang-city.html" target="_blank" rel="noopener">소스</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 03 intro -->
+      <article class="card">
+        <div class="thumb">
+          <span class="num">03</span><span class="status warn">디지털 검증</span>
+          <svg viewBox="0 0 120 90" fill="none" stroke-linecap="round">
+            <g fill="#20242b">
+              <circle cx="30" cy="30" r="2.4"/><circle cx="44" cy="24" r="2.4"/><circle cx="58" cy="30" r="2.4"/>
+              <circle cx="72" cy="24" r="2.4"/><circle cx="86" cy="32" r="2.4"/><circle cx="40" cy="46" r="2.4"/>
+              <circle cx="56" cy="50" r="2.4"/><circle cx="74" cy="46" r="2.4"/><circle cx="60" cy="64" r="2.4"/>
+            </g>
+            <circle cx="60" cy="44" r="3.4" fill="#E8612C"/>
+            <path d="M30 30 L60 44 L86 32 M44 24 L60 44 M58 30 L60 44 M40 46 L60 44 L74 46 M60 44 L60 64" stroke="#E8612C" stroke-width="1.4" opacity=".7"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h3>생각이 형태가 되는 순간</h3>
+          <p>모델 소개 스크롤 페이지. 하나의 입자 구름이 여섯 장면으로 모핑하고 두 테마·세리프/모노 타이포가 이어집니다. 질문 폼과 코딩 UI는 외부 전송 없는 로컬 데모. 자리표시자 {{MODEL_NAME}}·{{EFFORT}}는 치환하지 않고 보존.</p>
+          <div class="tags"><span>three.js</span><span>스크롤 모핑</span><span>로컬 UI</span><span>reduced-motion</span></div>
+          <div class="card-actions">
+            <a class="open" href="model-intro.html">페이지 열기 →</a>
+            <a class="src" href="https://github.com/sigco3111/Crux-Alpha-benchmarks/blob/main/model-intro.html" target="_blank" rel="noopener">소스</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 04 novel -->
+      <article class="card">
+        <div class="thumb">
+          <span class="num">04</span><span class="status">원고 완결</span>
+          <svg viewBox="0 0 120 90" fill="none" stroke="#20242b" stroke-width="2.2" stroke-linecap="round">
+            <rect x="34" y="16" width="52" height="60" rx="3" fill="#fff" opacity=".7"/>
+            <path d="M44 30 H76 M44 38 H76 M44 46 H70 M44 54 H76 M44 62 H64" opacity=".7"/>
+            <path d="M86 16 V76" stroke="#E8612C" stroke-width="3"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h3>역상(逆像) · 을지로 인쇄소 단편</h3>
+          <p>《거꾸로 읽는 밤》. 2031년 폐업 앞둔 활판 인쇄공 문 씨의 마지막 주문. 제목과 5장면 구성 후 본문 완결, 약 11,753자. 주문자 정체를 한 문장으로 확정하지 않고, 활자 손감각과 계절·골목 소리, 행동과 사물로 슬픔을 그립니다. 마지막은 인쇄된 한 장.</p>
+          <div class="tags"><span>한국어 단편</span><span>5장면</span><span>11,753자</span><span>3인칭 제한 시점</span></div>
+          <div class="card-actions">
+            <a class="open" href="novel.html">읽기 →</a>
+            <a class="src" href="novel.md">원고 .md</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 05 hardware -->
+      <article class="card">
+        <div class="thumb">
+          <span class="num">05</span><span class="status warn">빌드 성공 · 실물 미검증</span>
+          <svg viewBox="0 0 120 90" fill="none" stroke="#20242b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="30" y="22" width="60" height="46" rx="8" fill="#fff" opacity=".7"/>
+            <rect x="38" y="30" width="26" height="14" rx="2" fill="#10131a"/>
+            <circle cx="78" cy="37" r="5" fill="#E8612C" stroke="#E8612C"/>
+            <circle cx="46" cy="56" r="4"/><circle cx="60" cy="56" r="4"/>
+            <path d="M90 40 H100 M100 34 V46" stroke="#2b6cb0"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h3>USB OBS 촬영 컨트롤러</h3>
+          <p>Raspberry Pi Pico 기반 유선 컨트롤러. 펌웨어·OBS 브리지·BOM·배선·전원 예산·파라메트릭 CAD·조립/분해 3D 시뮬레이션. LED는 버튼이 아닌 OBS 실제 녹화 상태를 반영하고 연결 끊김을 명시합니다. 펌웨어는 PlatformIO로 실제 빌드 성공했으나 실물·실제 OBS 연동은 미검증.</p>
+          <div class="tags"><span>RP2040 Pico</span><span>USB CDC</span><span>obs-websocket v5</span><span>CAD/3D</span></div>
+          <div class="card-actions">
+            <a class="open" href="hardware/preview/preview.html">3D 미리보기 →</a>
+            <a class="src" href="hardware/VERIFICATION.md">검증 로그</a>
+            <a class="src" href="hardware/README.md">조립/실행</a>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ================= VERIFY ================= -->
+<section class="block" id="verify">
+  <div class="wrap">
+    <div class="verify">
+      <div class="sec-head" style="margin-bottom:0;">
+        <h2 class="sec">실제로 실행한 검증</h2>
+        <span class="sec-sub">모든 수치·출력은 이 실행 환경에서 나온 값</span>
+      </div>
+      <div class="vgrid">
+        <div class="vitem">
+          <div class="h">펌웨어 빌드 성공</div>
+          <code>cd hardware &amp;&amp; pio run → [SUCCESS]</code>
+          <p>PlatformIO 6.2.0 / raspberrypi 1.20.0, Adafruit GFX 1.13.0·SSD1306 2.5.18. firmware.uf2·bin·elf 생성, ELF에 handleLine·renderDisplay·"SHOOT 01" 심볼/문자열 확인.</p>
+        </div>
+        <div class="vitem">
+          <div class="h">JS 구문 검사</div>
+          <code>node --check (v26.11.1)</code>
+          <p>palace·hangang-city·model-intro·hardware preview 인라인 모듈 통과. DOM ID 참조 누락도 정적 스캔에서 없음.</p>
+        </div>
+        <div class="vitem">
+          <div class="h">Python 문법 검사</div>
+          <code>python3 -m py_compile obs_bridge.py</code>
+          <p>Python 3.9.6에서 종료 코드 0. 런타임 의존성(pyserial·obs-websocket)은 별도 설치이며 실제 OBS 연동은 미실시.</p>
+        </div>
+        <div class="vitem">
+          <div class="h">소설 분량·완결</div>
+          <code>11,753자 · 5장면 · 인쇄된 한 장 종결</code>
+          <p>제목·구성·본문 확인, 플레이스홀더/TODO 없음. novel.html은 원고에서 기계 생성(63블록).</p>
+        </div>
+        <div class="vitem">
+          <div class="h">원문 무결성</div>
+          <code>SHA-256 5f6906ef…c7794</code>
+          <p>ORIGINAL_PROMPTS.txt가 원본 저장소에서 받은 바이트와 동일(9,197B, 92줄). 자리표시자 {{MODEL_NAME}}·{{EFFORT}}·{{TASK_DIR}} 보존.</p>
+        </div>
+        <div class="vitem">
+          <div class="h">궁전 브릭 집계</div>
+          <code>totalBricks += recs.length</code>
+          <p>표시되는 브릭·파트·생성시간을 코드가 생성 모델로부터 실제 계산. 원본 결과의 고정 수치(4,761개)를 복사하지 않음.</p>
+        </div>
+      </div>
+      <div class="notverify">
+        <div class="h">미검증 · 하지 않은 것을 했다고 적지 않습니다</div>
+        <ul>
+          <li>웹 과제의 실제 브라우저 렌더·WebGL·60fps 실측·모바일 터치, 한강시 미션 전체 수동 완주와 AI/충돌 런타임 동작. node --check는 구문만 검사합니다.</li>
+          <li>궁전 17–23초 "클로즈업"은 고정 아이소메트릭 뷰 안 강조·보강 연출로 절충(카메라 푸시인 미사용).</li>
+          <li>하드웨어 실물 납땜·플래시·USB 열거·전류/포트 공차·실제 OBS 페어링과 재연결. OpenSCAD 미설치로 STL 렌더 미실시. preview.html은 시뮬레이션입니다.</li>
+          <li>{{MODEL_NAME}}·{{EFFORT}}는 기반 모델/노출되지 않은 effort 값이라 치환하지 않았고, 벤치마크 점수·실측 fps를 지어내지 않았습니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= META ================= -->
+<section class="block" id="meta">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec">비교 기록 메타데이터</h2>
+      <span class="sec-sub">다른 실행과 같은 조건인지 판단하기 위한 값</span>
+    </div>
+    <div class="meta-grid">
+      <div class="mcell"><div class="k">실행 주체 / 하네스</div><div class="v">Crux-alpha · OpenCode · macOS</div></div>
+      <div class="mcell"><div class="k">노출 모델 식별자</div><div class="v"><code>stealth/crux-alpha:free</code></div></div>
+      <div class="mcell"><div class="k">기반 모델명 · effort</div><div class="v">미공개 · 자리표시자 유지</div></div>
+      <div class="mcell"><div class="k">과제 출처</div><div class="v">유튜버 코드팩토리 메타프롬프트 (사용자 제공, 원본 영상 미확인)</div></div>
+      <div class="mcell"><div class="k">실행일 / 제한</div><div class="v">2026-12-09 · 시간·비용 제한 없음</div></div>
+      <div class="mcell"><div class="k">실행 성격</div><div class="v">수정·재실행 포함. 단일 시도·동일 시간 제한 실험 아님</div></div>
+      <div class="mcell"><div class="k">공통 원문</div><div class="v"><a href="ORIGINAL_PROMPTS.txt"><code>ORIGINAL_PROMPTS.txt</code></a></div></div>
+      <div class="mcell"><div class="k">원본 비교 저장소</div><div class="v"><a href="https://github.com/sigco3111/instinct-benchmarks" target="_blank" rel="noopener">sigco3111/instinct-benchmarks ↗</a></div></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div class="disclaimer">
+      이 페이지와 저장소는 공식 성능 순위나 통제 실험 점수가 아닌, 같은 공통 원문에 대한 별개 실행 기록입니다. 과제 원문의 저작권은 코드팩토리 메타프롬프트 원저작자에게 있으며, 출처는 사용자 제공 정보에 기반합니다. 결과물은 교육·기록 목적의 절차적 구현입니다.
+    </div>
+    <div>
+      <div style="margin-bottom:8px;"><a href="https://github.com/sigco3111/Crux-Alpha-benchmarks" target="_blank" rel="noopener">GitHub 저장소 ↗</a></div>
+      <div style="margin-bottom:8px;"><a href="README.md">README.md</a> · <a href="hardware/VERIFICATION.md">검증 로그</a></div>
+      <div class="mono" style="font-size:11px;opacity:.7;">SHA-256 5f6906ef5ae29d766ed468b3dc690bb5510220a62d13be1bd19056536ddc7794</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cv = document.getElementById('heroCanvas');
+  if(!cv || reduce) return;
+  var ctx = cv.getContext('2d');
+  var W=0,H=0,DPR=Math.min(window.devicePixelRatio||1,2);
+  var dots=[], mouse={x:-9999,y:-9999};
+  var ACCENT='232,97,44', INK='32,36,43';
+  function resize(){
+    var r=cv.parentElement.getBoundingClientRect();
+    W=r.width; H=r.height; cv.width=W*DPR; cv.height=H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    var n = Math.min(80, Math.floor(W*H/16000));
+    dots=[];
+    for(var i=0;i<n;i++){
+      dots.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.8+1});
+    }
+  }
+  function tick(){
+    ctx.clearRect(0,0,W,H);
+    for(var i=0;i<dots.length;i++){
+      var d=dots[i];
+      var dx=d.x-mouse.x, dy=d.y-mouse.y, dist=Math.hypot(dx,dy);
+      if(dist<130 && dist>0){ var f=(130-dist)/130*0.6; d.vx+=dx/dist*f*0.08; d.vy+=dy/dist*f*0.08; }
+      d.vx*=0.98; d.vy*=0.98;
+      d.x+=d.vx; d.y+=d.vy;
+      if(d.x<0||d.x>W) d.vx*=-1; if(d.y<0||d.y>H) d.vy*=-1;
+      d.x=Math.max(0,Math.min(W,d.x)); d.y=Math.max(0,Math.min(H,d.y));
+      ctx.beginPath(); ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+      ctx.fillStyle='rgba('+(Math.random()<0.12?ACCENT:INK)+',.5)'; ctx.fill();
+    }
+    for(var a=0;a<dots.length;a++) for(var b=a+1;b<dots.length;b++){
+      var p=dots[a], q=dots[b], dd=Math.hypot(p.x-q.x,p.y-q.y);
+      if(dd<110){
+        ctx.strokeStyle='rgba('+INK+','+(0.10*(1-dd/110))+')'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  cv.parentElement.addEventListener('pointermove', function(e){
+    var r=cv.getBoundingClientRect(); mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top;
+  });
+  cv.parentElement.addEventListener('pointerleave', function(){ mouse.x=-9999; mouse.y=-9999; });
+  window.addEventListener('resize', resize);
+  resize(); tick();
+})();
+</script>
+</body>
+</html>

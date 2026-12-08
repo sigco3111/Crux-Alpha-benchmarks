@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{MODEL_NAME}} · 생각이 형태가 되는 순간</title>
+<style>
+  :root{ --bg:#F2EEE6; --fg:#20242b; --accent:#E8612C; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--fg);
+    font-family:Georgia,"Noto Serif KR","Apple SD Gothic Neo","Nanum Myeongjo",serif;
+    transition:background .2s linear, color .2s linear; overflow-x:hidden; }
+  #stage{ position:fixed; inset:0; z-index:0; }
+  #stage canvas{ display:block; }
+  main{ position:relative; z-index:1; pointer-events:none; }
+  section{ min-height:100vh; display:flex; flex-direction:column; justify-content:flex-end;
+    padding:0 8vw 12vh; }
+  .label{ font-family:ui-monospace,Menlo,monospace; font-size:12px; letter-spacing:.25em;
+    text-transform:uppercase; opacity:.65; margin-bottom:14px; }
+  h2{ font-size:clamp(26px,4.4vw,52px); line-height:1.15; margin:0; max-width:16ch;
+    text-shadow:0 2px 30px rgba(0,0,0,.18); }
+  .note{ font-family:ui-monospace,Menlo,monospace; font-size:12px; opacity:.7; margin-top:16px; max-width:52ch; }
+  .scrollhint{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:2;
+    font-family:ui-monospace,Menlo,monospace; font-size:11px; letter-spacing:.3em; opacity:.55;
+    pointer-events:none; }
+
+  /* working local UI (coding scene) */
+  .ui{ position:fixed; z-index:5; pointer-events:auto; opacity:0; transition:opacity .35s ease;
+    background:rgba(18,20,26,.92); color:#e8eef5; border:1px solid rgba(232,97,44,.55);
+    border-radius:14px; padding:14px 16px; width:min(440px,86vw);
+    font-family:ui-monospace,Menlo,monospace; box-shadow:0 18px 50px rgba(0,0,0,.35); }
+  #ui-code{ left:50%; top:50%; transform:translate(-50%,-50%); }
+  .ui h3{ margin:0 0 8px; font-size:13px; color:var(--accent); letter-spacing:.1em; }
+  #codeLog{ height:120px; overflow:auto; font-size:12px; line-height:1.6; background:rgba(0,0,0,.35);
+    border-radius:8px; padding:8px 10px; margin-bottom:10px; white-space:pre-wrap; }
+  .ui .row{ display:flex; gap:8px; }
+  .ui input{ flex:1; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); color:#fff;
+    border-radius:8px; padding:8px 10px; font:inherit; font-size:12px; }
+  .ui button{ background:var(--accent); border:0; color:#fff; border-radius:8px; padding:8px 14px;
+    font:inherit; font-size:12px; cursor:pointer; }
+  .ui button:hover{ filter:brightness(1.08); }
+  .ui .local{ font-size:10.5px; opacity:.6; margin-top:8px; }
+
+  /* ending ask bar */
+  #ui-ask{ left:50%; bottom:14vh; transform:translateX(-50%); width:min(680px,90vw); text-align:center;
+    background:transparent; border:0; box-shadow:none; padding:0; }
+  #askForm{ display:flex; gap:10px; background:rgba(255,255,255,.94); border:2px solid var(--accent);
+    border-radius:999px; padding:8px 8px 8px 22px; box-shadow:0 18px 60px rgba(0,0,0,.4); }
+  #askForm input{ flex:1; border:0; background:transparent; color:#20242b; font-family:inherit;
+    font-size:clamp(15px,2vw,19px); outline:none; }
+  #askForm button{ border-radius:999px; padding:10px 20px; font-size:14px; }
+  #askEcho{ margin-top:12px; font-size:12px; color:#ffe9d6; min-height:18px; text-shadow:0 1px 6px #000; }
+  @media (max-width:640px){ section{ padding:0 6vw 14vh; } .scrollhint{ display:none; } }
+  @media (prefers-reduced-motion: reduce){ body{ transition:none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+
+<main>
+  <section data-theme="light"><div class="label">01 · Hero</div><h2>생각이 형태가 되는 순간</h2>
+    <div class="note">입자 구름이 커서를 따라 기울고, <span style="color:var(--accent)">{{MODEL_NAME}}</span>가 입자에서 조립됩니다.</div></section>
+  <section data-theme="dark"><div class="label">02 · Reasoning</div><h2>가지를 치는 사고 트리, 하나의 경로가 빛난다</h2></section>
+  <section data-theme="light"><div class="label">03 · Coding</div><h2>입자가 코드 줄로 흘러내려, 작은 UI가 직접 돌아간다</h2>
+    <div class="note">아래 패널은 외부 전송 없는 로컬 데모입니다. 명령을 입력해 보세요.</div></section>
+  <section data-theme="dark"><div class="label">04 · Long context</div><h2>책 수천 페이지가 한 점으로 빨려 들어간다</h2>
+    <div class="note">“1M”은 연출상 개념값이며 모델의 실제 지원 한도나 벤치마크 점수가 아닙니다. 성능 수치는 자리표시자로 둡니다: {{EFFORT}} / {{MODEL_NAME}}.</div></section>
+  <section data-theme="light"><div class="label">05 · Agent</div><h2>여러 작업 노드가 동시에 돌고 합쳐지는 오케스트레이션</h2></section>
+  <section data-theme="dark"><div class="label">06 · Ending</div><h2 style="opacity:.0">모든 입자가 모여 입력창이 된다</h2></section>
+</main>
+
+<div class="scrollhint">SCROLL ↓</div>
+
+<div id="ui-code" class="ui" aria-hidden="true">
+  <h3>LOCAL MINI UI · 코딩 장면 데모</h3>
+  <div id="codeLog">> 준비 완료. 명령을 입력하면 이 패널 안에서만 동작합니다.</div>
+  <div class="row">
+    <input id="codeInput" placeholder="예: hello" autocomplete="off" />
+    <button id="codeRun">실행</button>
+  </div>
+  <div class="local">로컬 UI 데모 — 입력값을 외부로 보내지 않습니다.</div>
+</div>
+
+<div id="ui-ask" class="ui" aria-hidden="true">
+  <form id="askForm">
+    <input id="askInput" placeholder="{{MODEL_NAME}}에게 물어보기" autocomplete="off" />
+    <button type="submit">보내기</button>
+  </form>
+  <div id="askEcho"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// {{MODEL_NAME}} / {{EFFORT}} 는 원문 자리표시자. 치환하지 않고 그대로 표시한다.
+const MODEL = '{{MODEL_NAME}}';
+const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobile = innerWidth < 720;
+const N = reduced ? 2200 : (isMobile ? 3200 : 6000);
+const ACCENT = new THREE.Color('#E8612C');
+const INK    = new THREE.Color('#20242b');
+const CREAM  = new THREE.Color('#f4efe4');
+
+// deterministic rng
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rng = mulberry32(20261209);
+const tmpC = new THREE.Color();
+
+// ---------- renderer / scene / points ----------
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile?1.5:2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 0);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(0, 0, 62);
+
+function softTexture(){
+  const cv=document.createElement('canvas'); cv.width=cv.height=64;
+  const g=cv.getContext('2d');
+  const grd=g.createRadialGradient(32,32,0,32,32,32);
+  grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(0.5,'rgba(255,255,255,.7)'); grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grd; g.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(cv); return t;
+}
+const geo = new THREE.BufferGeometry();
+const positions = new Float32Array(N*3);
+const colors    = new Float32Array(N*3);
+geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+const mat = new THREE.PointsMaterial({ size:0.6, map:softTexture(), vertexColors:true,
+  transparent:true, depthWrite:false, blending:THREE.NormalBlending, sizeAttenuation:true });
+const points = new THREE.Points(geo, mat);
+scene.add(points);
+
+// ---------- shape helpers ----------
+function newShape(){ return { p:new Float32Array(N*3), c:new Float32Array(N*3) }; }
+function setP(s,i,x,y,z){ const k=i*3; s.p[k]=x; s.p[k+1]=y; s.p[k+2]=z; }
+function setC(s,i,r,g,b){ const k=i*3; s.c[k]=r; s.c[k+1]=g; s.c[k+2]=b; }
+function setHex(s,i,hex,mul=1){ tmpC.setHex(hex); setC(s,i,tmpC.r*mul, tmpC.g*mul, tmpC.b*mul); }
+function fillAmbient(s, start, dark){
+  const base = dark ? CREAM : INK;
+  for (let i=start;i<N;i++){
+    const x=(rng()*2-1)*42, y=(rng()*2-1)*24, z=(rng()*2-1)*18;
+    setP(s,i,x,y,z);
+    const accent = rng()<0.12;
+    const f = 0.18 + rng()*0.28;
+    if (accent){ setHex(s,i,0xE8612C, 0.75); }
+    else { setC(s,i, base.r*f, base.g*f, base.b*f); }
+  }
+}
+
+// S0: hero — {{MODEL_NAME}} text sampled to particles + ambient field
+function shapeHero(){
+  const s=newShape(); const dark=false;
+  const cv=document.createElement('canvas'); cv.width=1280; cv.height=256;
+  const g=cv.getContext('2d'); g.fillStyle='#fff';
+  g.font='700 118px Georgia, "Noto Serif KR", serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(MODEL, 640, 132);
+  const data=g.getImageData(0,0,1280,256).data; const pts=[];
+  for (let y=0;y<256;y+=3) for (let x=0;x<1280;x+=3){
+    if (data[(y*1280+x)*4+3] > 128) pts.push([(x/1280-0.5)*82, -(y/256-0.5)*20]);
+  }
+  const M=Math.min(pts.length, N);
+  for (let i=0;i<M;i++){
+    setP(s,i, pts[i][0]+(rng()-0.5)*0.3, pts[i][1]+(rng()-0.5)*0.3, (rng()-0.5)*6);
+    if (rng()<0.16) setHex(s,i,0xE8612C,1.0); else setHex(s,i,0x20242b, 0.9+rng()*0.3);
+  }
+  fillAmbient(s, M, dark);
+  return s;
+}
+
+// S1: reasoning — branching thought tree, one (first-child) path glows
+function shapeTree(){
+  const s=newShape(); let used=0; const dark=true;
+  function seg(x1,y1,z1,x2,y2,z2,glow){
+    const len=Math.hypot(x2-x1,y2-y1,z2-z1); const k=Math.floor(len*2.2);
+    for (let j=0;j<k && used<N;j++){
+      const t=j/Math.max(1,k); const i=used++;
+      setP(s,i, x1+(x2-x1)*t+(rng()-0.5)*0.5, y1+(y2-y1)*t+(rng()-0.5)*0.5, z1+(z2-z1)*t+(rng()-0.5)*0.5);
+      if (glow) setHex(s,i,0xE8612C,1.15); else setHex(s,i,0xf4efe4, 0.45+rng()*0.3);
+    }
+  }
+  function branch(x,y,z,ang,len,depth,glow){
+    if (depth<=0 || used>=N) return;
+    const x2=x+Math.sin(ang)*len, y2=y+Math.cos(ang)*len, z2=z+(rng()-0.5)*5;
+    seg(x,y,z,x2,y2,z2,glow);
+    const sp=0.45+rng()*0.3;
+    branch(x2,y2,z2, ang-sp*(0.7+rng()*0.6), len*0.72, depth-1, glow);       // first child keeps glow
+    branch(x2,y2,z2, ang+sp*(0.7+rng()*0.6), len*0.72, depth-1, false);
+  }
+  branch(0,-18,0, 0, 9, 8, true);
+  fillAmbient(s, used, dark);
+  return s;
+}
+
+// S2: coding — horizontal code lines of particles
+function shapeCode(){
+  const s=newShape(); let used=0; const dark=false;
+  const lines=14;
+  for (let r=0;r<lines && used<N;r++){
+    const y=15 - r*2.3; let x=-36; const len=14+rng()*30;
+    while (x < -36+len && used<N){
+      const i=used++;
+      setP(s,i, x, y+(rng()-0.5)*0.25, (rng()-0.5)*3);
+      if (rng()<0.12) setHex(s,i,0xE8612C,1.0); else setHex(s,i,0x20242b, 0.75+rng()*0.35);
+      x += 0.9;
+    }
+  }
+  fillAmbient(s, used, dark);
+  return s;
+}
+
+// S3: long context — spiral funnel into one point (1M is conceptual)
+function shapeFunnel(){
+  const s=newShape(); const dark=true; const turns=6;
+  for (let i=0;i<N;i++){
+    const t=i/N; const ang=t*turns*Math.PI*2; const rad=34*(1-t)+0.6;
+    const x=Math.cos(ang)*rad, z=Math.sin(ang)*rad*0.6, y=16 - t*34;
+    setP(s,i,x,y,z);
+    tmpC.copy(CREAM).lerp(ACCENT, Math.pow(t,1.6));
+    setC(s,i,tmpC.r*(0.5+t*0.7), tmpC.g*(0.5+t*0.7), tmpC.b*(0.5+t*0.7));
+  }
+  return s;
+}
+
+// S4: agent — hub + 5 concurrent node clusters + streams
+function shapeAgent(){
+  const s=newShape(); const dark=false; const nodes=5;
+  const centers=[];
+  for (let k=0;k<nodes;k++){ const a=(k/nodes)*Math.PI*2; centers.push([Math.cos(a)*25, Math.sin(a)*14, (rng()-0.5)*8]); }
+  for (let i=0;i<N;i++){
+    const k=i%nodes; const c=centers[k];
+    if (i%3===0){ // stream hub -> node
+      const t=rng();
+      setP(s,i, c[0]*t+(rng()-0.5)*1.5, c[1]*t+(rng()-0.5)*1.5, c[2]*t);
+      setHex(s,i,0xE8612C, 0.8+rng()*0.4);
+    } else { // cluster around node
+      const th=rng()*Math.PI*2, ph=Math.acos(2*rng()-1), rad=2.5*Math.cbrt(rng());
+      setP(s,i, c[0]+rad*Math.sin(ph)*Math.cos(th), c[1]+rad*Math.sin(ph)*Math.sin(th), c[2]+rad*Math.cos(ph));
+      setHex(s,i,0x20242b, 0.7+rng()*0.4);
+    }
+  }
+  return s;
+}
+
+// S5: ending — particles gather into a big input bar
+function shapeInput(){
+  const s=newShape(); const dark=true;
+  const BW=62, BH=10;
+  for (let i=0;i<N;i++){
+    if (i < N*0.45){
+      // rounded-rect outline + faint interior grid
+      const t=rng();
+      let x,y;
+      if (t<0.5){ // outline
+        const side=Math.floor(rng()*4); const u=rng();
+        if (side===0){ x=-BW/2+u*BW; y= BH/2; } else if (side===1){ x=-BW/2+u*BW; y=-BH/2; }
+        else if (side===2){ x=-BW/2; y=-BH/2+u*BH; } else { x=BW/2; y=-BH/2+u*BH; }
+        setP(s,i,x,y,(rng()-0.5)*2);
+        setHex(s,i,0xE8612C, 1.0+rng()*0.3);
+      } else { // interior fill
+        x=(rng()-0.5)*(BW-4); y=(rng()-0.5)*(BH-3);
+        setP(s,i,x,y,(rng()-0.5)*2);
+        setHex(s,i,0xf4efe4, 0.25+rng()*0.2);
+      }
+    } else { // converging streams from edges
+      const t=rng(); const ex=(rng()*2-1)*46, ey=(rng()*2-1)*26;
+      const tx=(rng()-0.5)*BW, ty=(rng()-0.5)*BH;
+      setP(s,i, ex+(tx-ex)*t, ey+(ty-ey)*t, (rng()-0.5)*10*(1-t));
+      setHex(s,i, rng()<0.5?0xE8612C:0xf4efe4, 0.4+rng()*0.4);
+    }
+  }
+  return s;
+}
+
+const shapes = [shapeHero(), shapeTree(), shapeCode(), shapeFunnel(), shapeAgent(), shapeInput()];
+const themeDark = [0,1,0,1,0,1];
+
+// ---------- scroll progress (native scrub; GSAP not required) ----------
+let progress=0, f=0;
+function onScroll(){
+  const max=document.documentElement.scrollHeight - innerHeight;
+  progress = max>0 ? Math.min(1, Math.max(0, scrollY/max)) : 0;
+  f = progress*5;
+}
+addEventListener('scroll', onScroll, { passive:true });
+onScroll();
+
+// pointer parallax ("커서를 따라 휘는 입자장")
+const pointer={x:0,y:0};
+addEventListener('pointermove', e=>{
+  pointer.x=(e.clientX/innerWidth-0.5)*2;
+  pointer.y=(e.clientY/innerHeight-0.5)*2;
+}, { passive:true });
+
+// ---------- local-only UIs ----------
+const codeUI=document.getElementById('ui-code');
+const askUI=document.getElementById('ui-ask');
+const codeLog=document.getElementById('codeLog');
+document.getElementById('codeRun').addEventListener('click', runCode);
+document.getElementById('codeInput').addEventListener('keydown', e=>{ if(e.key==='Enter') runCode(); });
+function runCode(){
+  const inp=document.getElementById('codeInput'); const v=(inp.value||'').trim();
+  if(!v) return;
+  codeLog.textContent += `\n> ${v}\n✓ 로컬에서만 처리됨 (외부 전송 없음): ${v.length}자 입력`;
+  codeLog.scrollTop = codeLog.scrollHeight; inp.value='';
+}
+const askForm=document.getElementById('askForm');
+askForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const q=document.getElementById('askInput').value.trim();
+  const echo=document.getElementById('askEcho');
+  if(!q) return;
+  echo.textContent = `“${q}” — 로컬 데모입니다. 이 입력은 외부로 전송되지 않았습니다.`;
+  document.getElementById('askInput').value='';
+});
+
+// ---------- animation ----------
+const clock = new THREE.Clock();
+let darkMix=0;
+const bgNow=CREAM.clone(), fgNow=INK.clone();
+function smooth(t){ return t*t*(3-2*t); }
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(0.05, clock.getDelta());
+
+  const i0=Math.min(5, Math.floor(f));
+  const i1=Math.min(5, i0+1);
+  const u=smooth(f-i0);
+  const A=shapes[i0], B=shapes[i1];
+
+  const pa=geo.attributes.position.array, ca=geo.attributes.color.array;
+  const k = reduced ? 1 : 0.09;
+  for (let i=0;i<N;i++){
+    const k3=i*3;
+    const tx=A.p[k3]*(1-u)+B.p[k3]*u;
+    const ty=A.p[k3+1]*(1-u)+B.p[k3+1]*u;
+    const tz=A.p[k3+2]*(1-u)+B.p[k3+2]*u;
+    pa[k3]   += (tx-pa[k3])*k;
+    pa[k3+1] += (ty-pa[k3+1])*k;
+    pa[k3+2] += (tz-pa[k3+2])*k;
+    ca[k3]   = A.c[k3]*(1-u)+B.c[k3]*u;
+    ca[k3+1] = A.c[k3+1]*(1-u)+B.c[k3+1]*u;
+    ca[k3+2] = A.c[k3+2]*(1-u)+B.c[k3+2]*u;
+  }
+  geo.attributes.position.needsUpdate=true;
+  geo.attributes.color.needsUpdate=true;
+
+  // theme crossfade
+  const darkTarget = themeDark[i0]*(1-u)+themeDark[i1]*u;
+  darkMix += (darkTarget-darkMix)*(reduced?1:0.08);
+  bgNow.copy(CREAM).lerp(INK, darkMix);
+  fgNow.copy(INK).lerp(CREAM, darkMix);
+  document.body.style.backgroundColor = '#'+bgNow.getHexString();
+  document.body.style.color = '#'+fgNow.getHexString();
+
+  // cursor parallax tilt
+  const ry = pointer.x*0.22, rx = -pointer.y*0.12;
+  points.rotation.y += (ry - points.rotation.y)*(reduced?0.2:0.06);
+  points.rotation.x += (rx - points.rotation.x)*(reduced?0.2:0.06);
+  if (!reduced) points.rotation.z = Math.sin(performance.now()*0.0001)*0.02;
+
+  // overlay visibility by scene progress f (0..5)
+  const codeVis = (f>1.5 && f<2.6);
+  codeUI.style.opacity = codeVis ? '1' : '0';
+  codeUI.style.pointerEvents = codeVis ? 'auto' : 'none';
+  codeUI.setAttribute('aria-hidden', codeVis?'false':'true');
+  const askVis = f>4.5;
+  askUI.style.opacity = askVis ? '1' : '0';
+  askUI.style.pointerEvents = askVis ? 'auto' : 'none';
+  askUI.setAttribute('aria-hidden', askVis?'false':'true');
+
+  renderer.render(scene, camera);
+}
+addEventListener('resize', ()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+animate();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# PlatformIO / firmware build cache (reproducible via `cd hardware && pio run`)
+hardware/.pio/
+.pio/
+*.o
+*.elf
+*.bin
+*.uf2
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/

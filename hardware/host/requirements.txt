@@ -1,0 +1,2 @@
+pyserial>=3.5
+obs-websocket-py>=1.0

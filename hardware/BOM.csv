@@ -1,0 +1,11 @@
+part,variant_or_spec,qty,unit,source_link,notes
+MCU board,Raspberry Pi Pico (RP2040, no wireless; NOT Pico W),1,board,https://www.raspberrypi.com/products/raspberry-pi-pico/,"무선/배터리 없는 기본 변형 고정. 공식 데이터시트: https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf , RP2040: https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf"
+OLED display,SSD1306 0.96in 128x64 I2C 4-pin module (addr 0x3C),1,module,https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf ,"VCC 3.3V 호환 모듈(레귤레이터/레벨시프트 포함 권장). I2C SDA=GP4/SCL=GP5. 모듈마다 핀 배열이 다를 수 있어 구매품 실측 후 배선."
+Push button,Tactile switch 6x6mm through-hole,2,pieces,https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf ,"REC=GP13, SCENE=GP14, 다른 쪽은 GND. 내부 풀업 사용으로 외부 풀다운 저항 불필요."
+Record LED,5mm red LED,1,piece,https://www.raspberrypi.com/products/raspberry-pi-pico/ ,"GP15 -> 220옴 저항 -> LED 애노드, 캐소드 -> GND. LED 전류 약 6mA."
+Resistor,220 ohm 1/4W (red-red-brown-gold),1,piece,https://www.raspberrypi.com/products/raspberry-pi-pico/ ,"LED 직렬 전류 제한. (3.3V-Vf2.0V)/220 ≈ 5.9mA."
+Breadboard,Half-size solderless breadboard,1,piece,https://www.raspberrypi.com/products/raspberry-pi-pico/ ,"프로토타입 조립용. 영구 PCB는 이번 범위 밖."
+Jumper wires,Male-male + male-female jumper set,1,set,https://www.raspberrypi.com/products/raspberry-pi-pico/ ,"Pico-GND/3V3/I2C/버튼/LED 연결."
+USB cable,USB micro-B to host cable (data, not charge-only),1,cable,https://www.raspberrypi.com/products/raspberry-pi-pico/ ,"Pico는 micro-USB. 데이터 통신 가능 케이블. VBUS 5V 전원+시리얼."
+Enclosure,3D printed case from enclosure/case.scad (base+lid),1,set,https://github.com/sigco3111/instinct-benchmarks ,"파라메트릭 원본 제공. STL은 미렌더링(OpenSCAD 미설치). 치수 가정은 case.scad/WIRING.md 참고, 실측 후 제작."
+Host PC,OBS Studio v28+ with obs-websocket v5 enabled,1,software,https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md ,"브리지 host/obs_bridge.py 가 localhost:4455 로 연결. 비밀번호는 환경변수 OBS_PASSWORD."
